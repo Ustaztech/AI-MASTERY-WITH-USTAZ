@@ -201,6 +201,36 @@
             color: var(--primary-purple);
             margin-bottom: 1rem;
         }
+
+        .file-upload-area {
+            border: 2px dashed #ddd;
+            border-radius: 10px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background-color: #f8f9fa;
+        }
+
+        .file-upload-area:hover {
+            border-color: var(--primary-purple);
+            background-color: #f1f0f6;
+        }
+
+        .result-box {
+            background-color: #f8f9fa;
+            border-radius: 10px;
+            padding: 1.5rem;
+            border-left: 4px solid var(--primary-purple);
+            margin-bottom: 1rem;
+        }
+
+        .result-label {
+            font-weight: 600;
+            color: var(--primary-purple);
+            margin-bottom: 0.5rem;
+            display: block;
+        }
     </style>
 </head>
 <body>
@@ -360,6 +390,26 @@
                         </div>
                         <div class="card-footer bg-transparent">
                             <small class="text-muted">Includes free tool access</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tool 7 -->
+                <div class="col-md-4">
+                    <div class="card tool-card h-100">
+                        <div class="card-body">
+                            <div class="d-flex align-items-center mb-3">
+                                <div class="bg-primary bg-opacity-10 p-2 rounded me-3">
+                                    <i class="fas fa-wand-magic-sparkles fa-2x text-primary"></i>
+                                </div>
+                                <h5 class="card-title mb-0">Video to Prompt</h5>
+                            </div>
+                            <p class="card-text">Convert short videos into professional AI video generation prompts.</p>
+                            <div class="mb-3">
+                                <span class="badge bg-primary text-white me-1">New</span>
+                                <span class="badge bg-primary text-white">Video</span>
+                            </div>
+                            <button class="btn btn-sm btn-outline-primary w-100" data-bs-toggle="modal" data-bs-target="#videoPromptModal">Try Now</button>
                         </div>
                     </div>
                 </div>
@@ -863,6 +913,77 @@
         </div>
     </div>
 
+    <!-- Video to Prompt Modal -->
+    <div class="modal fade" id="videoPromptModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="fas fa-wand-magic-sparkles text-primary me-2"></i>Video to Prompt Converter</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info" role="alert">
+                        <i class="fas fa-info-circle me-2"></i>Upload a short video (around 8 seconds) to generate a high-quality prompt.
+                    </div>
+
+                    <!-- Upload Area -->
+                    <div class="file-upload-area mb-4" id="dropZone">
+                        <input type="file" id="videoInput" accept="video/*" style="display: none;">
+                        <div id="uploadContent">
+                            <i class="fas fa-cloud-upload-alt fa-3x text-muted mb-3"></i>
+                            <h5>Drag & Drop or Click to Upload</h5>
+                            <p class="text-muted small">Supported formats: MP4, MOV, WEBM (Max 50MB)</p>
+                        </div>
+                        <div id="filePreview" class="d-none">
+                            <i class="fas fa-file-video fa-3x text-primary mb-3"></i>
+                            <h5 id="fileName" class="mb-2"></h5>
+                            <button class="btn btn-sm btn-outline-danger" id="removeFile">Remove</button>
+                        </div>
+                    </div>
+
+                    <div class="text-center mb-4">
+                        <button class="btn btn-primary btn-lg" id="generateBtn" disabled>
+                            <i class="fas fa-magic me-2"></i>Generate Prompt
+                        </button>
+                    </div>
+
+                    <!-- Loading State -->
+                    <div id="loadingState" class="text-center d-none mb-4">
+                        <div class="spinner-border text-primary mb-3" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                        <p class="text-muted">Analyzing video content...</p>
+                        <p class="small text-muted fst-italic" id="loadingText">Detecting scenes...</p>
+                    </div>
+
+                    <!-- Results -->
+                    <div id="resultArea" class="d-none">
+                        <div class="result-box">
+                            <span class="result-label">Title:</span>
+                            <p id="resultTitle" class="fs-5 mb-0 fw-bold"></p>
+                        </div>
+
+                        <div class="result-box">
+                            <span class="result-label">Prompt:</span>
+                            <p id="resultPrompt" class="mb-0"></p>
+                        </div>
+
+                        <div class="result-box">
+                            <span class="result-label">Style Tags:</span>
+                            <p id="resultTags" class="mb-0 font-monospace text-primary"></p>
+                        </div>
+
+                        <div class="text-end">
+                            <button class="btn btn-outline-secondary btn-sm" id="copyBtn">
+                                <i class="fas fa-copy me-1"></i> Copy All
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Register Modal -->
     <div class="modal fade" id="registerModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
@@ -1075,6 +1196,134 @@
                         card.style.display = shouldShow ? 'block' : 'none';
                     }
                 });
+            });
+        });
+
+        // Video to Prompt Converter Logic
+        const dropZone = document.getElementById('dropZone');
+        const videoInput = document.getElementById('videoInput');
+        const uploadContent = document.getElementById('uploadContent');
+        const filePreview = document.getElementById('filePreview');
+        const fileName = document.getElementById('fileName');
+        const removeFile = document.getElementById('removeFile');
+        const generateBtn = document.getElementById('generateBtn');
+        const loadingState = document.getElementById('loadingState');
+        const resultArea = document.getElementById('resultArea');
+        const copyBtn = document.getElementById('copyBtn');
+
+        // Example responses (mock AI)
+        const mockResponses = [
+            {
+                title: "Playful Kids Alphabet Intro",
+                prompt: "Create a bright kids animation of two cartoon children in a colorful classroom, happily pointing at floating alphabet letters, with smooth camera pans, large bold letters appearing on screen, and an energetic, fun mood.",
+                tags: "[kids animation, 2D, bright, playful, classroom, smooth camera]"
+            },
+            {
+                title: "Premium Phone Spin Shot",
+                prompt: "Create a minimalist studio video of a smartphone slowly rotating on a reflective surface, with soft white lighting, a gentle camera dolly-in, and clean modern text showing the phone name, giving a premium, professional feel.",
+                tags: "[product video, studio, minimal, premium, smooth motion, cinematic]"
+            }
+        ];
+
+        // File Input Handling
+        dropZone.addEventListener('click', () => videoInput.click());
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = 'var(--primary-purple)';
+            dropZone.style.backgroundColor = '#f1f0f6';
+        });
+
+        dropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = '#ddd';
+            dropZone.style.backgroundColor = '#f8f9fa';
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.style.borderColor = '#ddd';
+            dropZone.style.backgroundColor = '#f8f9fa';
+
+            if (e.dataTransfer.files.length) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        videoInput.addEventListener('change', (e) => {
+            if (e.target.files.length) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        function handleFile(file) {
+            if (file.type.startsWith('video/')) {
+                fileName.textContent = file.name;
+                uploadContent.classList.add('d-none');
+                filePreview.classList.remove('d-none');
+                generateBtn.disabled = false;
+                resultArea.classList.add('d-none'); // Hide results if re-uploading
+            } else {
+                alert('Please upload a valid video file.');
+            }
+        }
+
+        removeFile.addEventListener('click', (e) => {
+            e.stopPropagation(); // Prevent opening file dialog
+            videoInput.value = '';
+            uploadContent.classList.remove('d-none');
+            filePreview.classList.add('d-none');
+            generateBtn.disabled = true;
+            resultArea.classList.add('d-none');
+        });
+
+        // Generate Prompt Logic
+        generateBtn.addEventListener('click', () => {
+            loadingState.classList.remove('d-none');
+            generateBtn.disabled = true;
+            resultArea.classList.add('d-none');
+
+            // Simulate AI processing steps
+            const steps = ["Analyzing frames...", "Detecting subjects...", "Identifying style...", "Generating prompt..."];
+            let stepIndex = 0;
+            const loadingText = document.getElementById('loadingText');
+
+            const stepInterval = setInterval(() => {
+                loadingText.textContent = steps[stepIndex];
+                stepIndex++;
+                if (stepIndex >= steps.length) clearInterval(stepInterval);
+            }, 800);
+
+            // Finish after 3.5 seconds
+            setTimeout(() => {
+                loadingState.classList.add('d-none');
+                generateBtn.disabled = false;
+
+                // Select a random response
+                const response = mockResponses[Math.floor(Math.random() * mockResponses.length)];
+
+                document.getElementById('resultTitle').textContent = response.title;
+                document.getElementById('resultPrompt').textContent = response.prompt;
+                document.getElementById('resultTags').textContent = response.tags;
+
+                resultArea.classList.remove('d-none');
+            }, 3500);
+        });
+
+        // Copy functionality
+        copyBtn.addEventListener('click', () => {
+            const title = document.getElementById('resultTitle').textContent;
+            const prompt = document.getElementById('resultPrompt').textContent;
+            const tags = document.getElementById('resultTags').textContent;
+
+            const fullText = `Title: ${title}\n\nPrompt: ${prompt}\n\nStyle Tags: ${tags}`;
+
+            navigator.clipboard.writeText(fullText).then(() => {
+                const originalText = copyBtn.innerHTML;
+                copyBtn.innerHTML = '<i class="fas fa-check me-1"></i> Copied!';
+                setTimeout(() => {
+                    copyBtn.innerHTML = originalText;
+                }, 2000);
             });
         });
     </script>
